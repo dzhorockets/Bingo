@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Emoji Bingo — Studio Edition</title>
+    <style>
+        /* =========================================================
+           1. DIZAINA TOKENI & BĀZE (Zero external dependencies)
+           ========================================================= */
+        :root {
+            --bg-deep: #05070e;
+            --bg-mid: #0b1121;
+            --bg-slate: #0f172a;
+            --gold-bright: #f5d061;
+            --gold-main: #d4af37;
+            --gold-dark: #996515;
+            --gold-glow: rgba(212, 175, 55, 0.45);
+            --gold-soft: rgba(245, 208, 97, 0.14);
+            --glass-bg: rgba(15, 23, 42, 0.52);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-right: env(safe-area-inset-right, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --safe-left: env(safe-area-inset-left, 0px);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100vw;
+            height: 100dvh;
+            overflow: hidden;
+            background: radial-gradient(circle at 30% 20%, var(--bg-slate) 0%, var(--bg-mid) 45%, var(--bg-deep) 100%);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        /* =========================================================
+           2. APKĀRTĒJĀS GAISMAS SFĒRAS & TEKSTŪRA
+           ========================================================= */
+        .ambient-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(70px);
+            opacity: 0.28;
+            animation: floatOrb 18s ease-in-out infinite alternate;
+        }
+
+        .orb-gold {
+            width: 42vw;
+            height: 42vw;
+            max-width: 420px;
+            max-height: 420px;
+            background: radial-gradient(circle, var(--gold-main), transparent 70%);
+            top: -12%;
+            left: -8%;
+        }
+
+        .orb-indigo {
+            width: 48vw;
+            height: 48vw;
+            max-width: 480px;
+            max-height: 480px;
+            background: radial-gradient(circle, #3730a3, transparent 70%);
+            bottom: -18%;
+            right: -10%;
+            animation-delay: -9s;
+            opacity: 0.22;
+        }
+
+        @keyframes floatOrb {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(5vw, 4vh) scale(1.12); }
+        }
+
+        /* Smalka stikla graudainības tekstūra bez ārējiem failiem */
+        .noise-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0.032;
+            background-image: radial-gradient(#ffffff 0.6px, transparent 0.6px);
+            background-size: 4px 4px;
+        }
+
+        /* Konfeti audekls */
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 40;
+        }
+
+        /* =========================================================
+           3. GALVENAIS IZKĀRTOJUMS (40% Kreisā / 60% Labā)
+           ========================================================= */
+        .app-shell {
+            position: relative;
+            z-index: 10;
+            display: grid;
+            grid-template-columns: minmax(250px, 39%) 1fr;
+            gap: clamp(6px, 1.4vmin, 14px);
+            width: 100%;
+            height: 100%;
+            padding:
+                max(8px, var(--safe-top))
+                max(10px, var(--safe-right))
+                max(8px, var(--safe-bottom))
+                max(10px, var(--safe-left));
+        }
+
+        .panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid var(--glass-border);
+            border-radius: clamp(14px, 2.2vmin, 22px);
+            box-shadow:
+                0 16px 40px -12px rgba(0, 0, 0, 0.72),
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+            min-height: 0;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        /* =========================================================
+           4. KREISĀ PUSE: IZLOZES SKATUVE
+           ========================================================= */
+        .stage-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: clamp(8px, 1.8vh, 14px) clamp(10px, 1.8vw, 16px);
+            border-color: rgba(212, 175, 55, 0.28);
+            background: linear-gradient(160deg, rgba(15, 23, 42, 0.78) 0%, rgba(5, 7, 14, 0.88) 100%);
+        }
+
+        /* Augšējā josla */
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .brand-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
+        }
+
+        .brand-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .brand-title {
+            font-size: clamp(12px, 2.6vh, 17px);
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            background: linear-gradient(90deg, var(--gold-bright), var(--gold-main), #fff3c4, var(--gold-main));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            white-space: nowrap;
+        }
+
+        .progress-pill {
+            font-size: clamp(9px, 1.7vh, 11px);
+            font-weight: 800;
+            color: var(--gold-bright);
+            background: rgba(212, 175, 55, 0.14);
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            border-radius: 999px;
+            padding: 1px 7px;
+            white-space: nowrap;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--gold-dark), var(--gold-main), var(--gold-bright));
+            border-radius: 999px;
+            transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+            box-shadow: 0 0 8px var(--gold-glow);
+        }
+
+        .icon-actions {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .icon-btn {
+            width: clamp(28px, 6.2vh, 34px);
+            height: clamp(28px, 6.2vh, 34px);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(255, 255, 255, 0.05);
+            color: #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: clamp(12px, 2.4vh, 15px);
+            cursor: pointer;
+            transition: transform 0.14s ease, background 0.2s ease, border-color 0.2s ease;
+        }
+
+        .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(212, 175, 55, 0.4);
+        }
+
+        .icon-btn:active {
+            transform: scale(0.92);
+        }
+
+        .icon-btn.reset-btn {
+            color: #fda4af;
+            border-color: rgba(244, 63, 94, 0.28);
+            background: rgba(244, 63, 94, 0.08);
+        }
+
+        /* Centrālā 3D Izlozes Sfēra */
+        .orb-stage {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            min-height: 0;
+            gap: clamp(4px, 1.3vh, 10px);
+        }
+
+        .draw-orb-outer {
+            position: relative;
+            width: clamp(92px, 37vh, 198px);
+            height: clamp(92px, 37vh, 198px);
+            border-radius: 50%;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow:
+                0 12px 35px -6px rgba(0, 0, 0, 0.8),
+                0 0 28px -6px rgba(212, 175, 55, 0.28);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        /* Rotējošais zelta gredzens */
+        .draw-orb-outer::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: conic-gradient(
+                from 0deg,
+                var(--gold-dark) 0deg,
+                var(--gold-bright) 70deg,
+                rgba(255, 255, 255, 0.15) 140deg,
+                var(--gold-dark) 220deg,
+                var(--gold-main) 300deg,
+                var(--gold-dark) 360deg
+            );
+            animation: spinRing 9s linear infinite;
+            z-index: 0;
+        }
+
+        .draw-orb-outer.spinning::before {
+            animation-duration: 0.9s;
+        }
+
+        .draw-orb-outer.revealed {
+            box-shadow:
+                0 12px 38px -4px rgba(0, 0, 0, 0.85),
+                0 0 42px 2px rgba(245, 208, 97, 0.45);
+        }
+
+        @keyframes spinRing {
+            to { transform: rotate(360deg); }
+        }
+
+        .draw-orb-inner {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background:
+                radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.14) 0%, rgba(15, 23, 42, 0.92) 55%, #03050a 100%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 6px 20px rgba(0, 0, 0, 0.65);
+            overflow: hidden;
+        }
+
+        /* Atsevišķs fona mirdzuma slānis aiz emoji, lai nesamazinātu paša emoji asumu */
+        .orb-emoji-glow {
+            position: absolute;
+            width: 68%;
+            height: 68%;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(245, 208, 97, 0.22) 0%, rgba(212, 175, 55, 0.06) 52%, transparent 72%);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .hero-emoji {
+            position: relative;
+            z-index: 1;
+            font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+            font-size: clamp(54px, 22vh, 120px);
+            line-height: 1;
+            filter: none;
+            text-shadow: none;
+            transform: none;
+            text-rendering: geometricPrecision;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Ruletes laikā viegla caurspīdīguma maiņa bez blur vai scale izplūduma */
+        .hero-emoji.rolling {
+            opacity: 0.82;
+        }
+
+        /* Atklāšanas animācija, kas nepalielina scale pāri 1.0 un noslēdzas pilnīgi statiska */
+        .hero-emoji.pop {
+            animation: crispReveal 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes crispReveal {
+            0% { transform: scale(0.76); opacity: 0.35; }
+            100% { transform: none; opacity: 1; }
+        }
+
+        .hero-caption {
+            text-align: center;
+            line-height: 1.15;
+            min-height: clamp(28px, 6.2vh, 42px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .hero-name {
+            font-size: clamp(13px, 3.1vh, 21px);
+            font-weight: 800;
+            color: var(--text-main);
+            letter-spacing: 0.01em;
+        }
+
+        .hero-meta {
+            font-size: clamp(9px, 1.65vh, 11px);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--gold-bright);
+            opacity: 0.9;
+            margin-top: 2px;
+        }
+
+        /* Apakšējā vadības grupa: Poga + Vēstures lente */
+        .stage-footer {
+            display: flex;
+            flex-direction: column;
+            gap: clamp(6px, 1.4vh, 10px);
+            flex-shrink: 0;
+        }
+
+        /* Metāliski zelta poga ar mirdzuma pāreju */
+        .btn-draw {
+            position: relative;
+            width: 100%;
+            height: clamp(36px, 9vh, 52px);
+            border: 1px solid rgba(255, 243, 196, 0.65);
+            border-radius: 14px;
+            background: linear-gradient(135deg, var(--gold-dark) 0%, var(--gold-main) 45%, var(--gold-bright) 100%);
+            color: #05070e;
+            font-size: clamp(13px, 2.7vh, 17px);
+            font-weight: 900;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            cursor: pointer;
+            overflow: hidden;
+            box-shadow:
+                0 8px 22px -6px rgba(212, 175, 55, 0.55),
+                inset 0 1px 0 rgba(255, 255, 255, 0.55);
+            transition: transform 0.14s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+        }
+
+        .btn-draw::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: -120%;
+            width: 65%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+            transform: skewX(-22deg);
+            animation: shimmer 3.8s ease-in-out infinite;
+        }
+
+        @keyframes shimmer {
+            0%, 60% { left: -120%; }
+            100% { left: 160%; }
+        }
+
+        .btn-draw:active:not(:disabled) {
+            transform: scale(0.97) translateY(1px);
+            box-shadow: 0 3px 10px -2px rgba(212, 175, 55, 0.4);
+        }
+
+        .btn-draw:disabled {
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            border-color: rgba(255, 255, 255, 0.1);
+            color: #64748b;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .btn-draw:disabled::after {
+            display: none;
+        }
+
+        /* Pēdējo 5 izlozēto lente */
+        .history-ribbon {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            background: rgba(5, 7, 14, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: clamp(3px, 0.9vh, 6px) 8px;
+            min-height: clamp(30px, 7.2vh, 42px);
+        }
+
+        .history-label {
+            font-size: clamp(8px, 1.5vh, 10px);
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .history-list {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 5px;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .history-pill {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            padding: 2px 6px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            font-size: clamp(12px, 2.7vh, 17px);
+            line-height: 1;
+        }
+
+        .history-pill .h-num {
+            font-size: clamp(7px, 1.3vh, 9px);
+            font-weight: 800;
+            color: var(--text-muted);
+        }
+
+        .history-pill.newest {
+            background: rgba(212, 175, 55, 0.18);
+            border-color: rgba(245, 208, 97, 0.65);
+            box-shadow: 0 0 10px rgba(212, 175, 55, 0.25);
+        }
+
+        .history-pill.newest .h-num {
+            color: var(--gold-bright);
+        }
+
+        /* =========================================================
+           5. LABĀ PUSE: 10x6 GALVENĀ TABULA
+           ========================================================= */
+        .board-panel {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            padding: clamp(6px, 1.4vmin, 11px);
+        }
+
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(10, minmax(0, 1fr));
+            grid-template-rows: repeat(6, minmax(0, 1fr));
+            gap: clamp(3px, 0.7vmin, 7px);
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+        }
+
+        .tile {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: clamp(7px, 1.2vmin, 12px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            background: rgba(5, 7, 14, 0.48);
+            cursor: pointer;
+            transition: transform 0.2s ease, border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+            overflow: hidden;
+        }
+
+        .tile:active {
+            transform: scale(0.93);
+        }
+
+        .tile-emoji {
+            font-size: clamp(15px, 4.6vh, 34px);
+            line-height: 1;
+            transition: opacity 0.25s ease, filter 0.25s ease, transform 0.25s ease;
+        }
+
+        /* Vēl neizlozēts */
+        .tile.uncalled .tile-emoji {
+            opacity: 0.28;
+            filter: grayscale(65%);
+            transform: scale(0.9);
+        }
+
+        /* Izlozēts */
+        .tile.called {
+            background: linear-gradient(145deg, rgba(212, 175, 55, 0.24) 0%, rgba(15, 23, 42, 0.85) 100%);
+            border: 1.5px solid rgba(212, 175, 55, 0.72);
+            box-shadow:
+                inset 0 0 12px rgba(245, 208, 97, 0.16),
+                0 2px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        .tile.called .tile-emoji {
+            opacity: 1;
+            filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.55));
+            transform: scale(1.04);
+        }
+
+        /* Tikko izlozēts (pulsējošs zelta halo) */
+        .tile.latest {
+            border: 2px solid var(--gold-bright);
+            background: linear-gradient(145deg, rgba(245, 208, 97, 0.42) 0%, rgba(153, 101, 21, 0.35) 100%);
+            z-index: 3;
+            animation: latestPulse 1.8s ease-in-out infinite;
+        }
+
+        @keyframes latestPulse {
+            0%, 100% {
+                box-shadow: 0 0 10px rgba(245, 208, 97, 0.55), inset 0 0 10px rgba(255, 255, 255, 0.18);
+                transform: scale(1);
+            }
+            50% {
+                box-shadow: 0 0 22px rgba(245, 208, 97, 0.9), inset 0 0 14px rgba(255, 255, 255, 0.28);
+                transform: scale(1.04);
+            }
+        }
+
+        /* Tumši zelta kārtas numurs stūrī */
+        .tile-badge {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            min-width: clamp(12px, 2.3vh, 17px);
+            height: clamp(12px, 2.3vh, 17px);
+            padding: 0 3px;
+            border-radius: 5px;
+            background: linear-gradient(135deg, #2b1d06, #573a0a);
+            border: 1px solid rgba(245, 208, 97, 0.55);
+            color: var(--gold-bright);
+            font-size: clamp(7px, 1.35vh, 10px);
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+        }
+
+        /* =========================================================
+           6. PAZIŅOJUMI (TOAST), PABEIGŠANAS BANNERS, MODĀLAIS LOGS
+           ========================================================= */
+        .toast {
+            position: fixed;
+            bottom: max(12px, var(--safe-bottom));
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            z-index: 50;
+            background: rgba(15, 23, 42, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(212, 175, 55, 0.55);
+            color: #f8fafc;
+            padding: 7px 16px;
+            border-radius: 999px;
+            font-size: clamp(11px, 2vh, 13px);
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.65);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Ne-bloķējošs pabeigšanas banners virs tabulas */
+        .complete-banner {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-12px);
+            z-index: 20;
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(43, 29, 6, 0.94));
+            border: 1.5px solid var(--gold-bright);
+            border-radius: 14px;
+            padding: 8px 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75), 0 0 24px rgba(212, 175, 55, 0.35);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+            white-space: nowrap;
+        }
+
+        .complete-banner.show {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .complete-banner-text {
+            font-size: clamp(11px, 2.2vh, 14px);
+            font-weight: 800;
+            color: var(--gold-bright);
+        }
+
+        .btn-mini-gold {
+            background: linear-gradient(135deg, var(--gold-main), var(--gold-bright));
+            color: #05070e;
+            border: none;
+            border-radius: 8px;
+            padding: 5px 12px;
+            font-size: clamp(10px, 1.9vh, 12px);
+            font-weight: 900;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* Apstiprinājuma modālis */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            background: rgba(5, 7, 14, 0.8);
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 300px;
+            background: linear-gradient(160deg, rgba(15, 23, 42, 0.96), rgba(5, 7, 14, 0.98));
+            border: 1px solid rgba(212, 175, 55, 0.45);
+            border-radius: 20px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+        }
+
+        .modal-card h3 {
+            font-size: 17px;
+            font-weight: 800;
+            color: var(--gold-bright);
+            margin-bottom: 6px;
+        }
+
+        .modal-card p {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+            line-height: 1.4;
+        }
+
+        .modal-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .btn-modal {
+            padding: 9px 12px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 800;
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn-modal-cancel {
+            background: rgba(255, 255, 255, 0.1);
+            color: #e2e8f0;
+        }
+
+        .btn-modal-confirm {
+            background: linear-gradient(135deg, #be123c, #f43f5e);
+            color: #ffffff;
+        }
+
+        /* Ja telefons tomēr ir vertikāli */
+        @media (orientation: portrait) and (max-width: 640px) {
+            .app-shell {
+                grid-template-columns: 1fr;
+                grid-template-rows: 46% 1fr;
+            }
+            .board-grid {
+                grid-template-columns: repeat(6, minmax(0, 1fr));
+                grid-template-rows: repeat(10, minmax(0, 1fr));
+            }
+            .tile-emoji {
+                font-size: clamp(14px, 3vh, 24px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Ambientā fona gaismas & tekstūra -->
+    <div class="ambient-layer">
+        <div class="orb orb-gold"></div>
+        <div class="orb orb-indigo"></div>
+    </div>
+    <div class="noise-overlay"></div>
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Galvenā lietotne -->
+    <div class="app-shell">
+        <!-- KREISĀ PUSE: Broadcast Izlozes Skatuve -->
+        <aside class="panel stage-panel">
+            <!-- Augšējā josla -->
+            <header class="top-bar">
+                <div class="brand-wrap">
+                    <div class="brand-row">
+                        <span class="brand-title">EMOJI BINGO</span>
+                        <span id="progress-pill" class="progress-pill">0 / 60</span>
+                    </div>
+                    <div class="progress-track">
+                        <div id="progress-fill" class="progress-fill"></div>
+                    </div>
+                </div>
+
+                <div class="icon-actions">
+                    <button id="btn-sound" class="icon-btn" onclick="toggleSound()" title="Skaņa" aria-label="Skaņa">
+                        <span id="sound-icon">🔊</span>
+                    </button>
+                    <button class="icon-btn" onclick="toggleFullscreen()" title="Pilnekrāns" aria-label="Pilnekrāns">⛶</button>
+                    <button class="icon-btn reset-btn" onclick="openResetModal()" title="Jauna spēle" aria-label="Jauna spēle">↺</button>
+                </div>
+            </header>
+
+            <!-- 3D Izlozes Sfēra -->
+            <section class="orb-stage">
+                <div id="orb-outer" class="draw-orb-outer">
+                    <div class="draw-orb-inner">
+                        <div class="orb-emoji-glow"></div>
+                        <div id="hero-emoji" class="hero-emoji">🎲</div>
+                    </div>
+                </div>
+                <div class="hero-caption">
+                    <div id="hero-name" class="hero-name">Gatavs izlozei</div>
+                    <div id="hero-meta" class="hero-meta">60 unikāli simboli</div>
+                </div>
+            </section>
+
+            <!-- CTA Poga + Vēstures lente -->
+            <footer class="stage-footer">
+                <button id="btn-draw" class="btn-draw" onclick="startDraw()">
+                    <span id="btn-draw-text">IZLOZĒT</span>
+                </button>
+
+                <div class="history-ribbon">
+                    <span class="history-label">Pēdējie</span>
+                    <div id="history-list" class="history-list">
+                        <span style="font-size:10px;color:#64748b;">Nav izlozēts</span>
+                    </div>
+                </div>
+            </footer>
+        </aside>
+
+        <!-- LABĀ PUSE: 10x6 Galvenā Tabula -->
+        <main class="panel board-panel">
+            <!-- Ne-bloķējošs pabeigšanas banners -->
+            <div id="complete-banner" class="complete-banner">
+                <span class="complete-banner-text">🎉 Visi 60 izlozēti!</span>
+                <button class="btn-mini-gold" onclick="openResetModal()">Jauna spēle</button>
+            </div>
+
+            <div id="board-grid" class="board-grid"></div>
+        </main>
+    </div>
+
+    <!-- Interaktīvs paziņojums (Toast) -->
+    <div id="toast" class="toast">
+        <span id="toast-emoji" style="font-size:18px;"></span>
+        <span id="toast-text"></span>
+    </div>
+
+    <!-- Jaunas spēles apstiprinājuma logs -->
+    <div id="reset-modal" class="modal-backdrop">
+        <div class="modal-card">
+            <h3>Sākt jaunu spēli?</h3>
+            <p>Visi līdz šim izlozētie emoji tiks atiestatīti, un izloze sāksies no jauna.</p>
+            <div class="modal-actions">
+                <button class="btn-modal btn-modal-cancel" onclick="closeResetModal()">Atcelt</button>
+                <button class="btn-modal btn-modal-confirm" onclick="confirmReset()">Atiestatīt</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. 60 MAKSIMĀLI ATŠĶIRĪGI EMOJI (bez līdzīgām sejām/rokām)
+           ========================================================= */
+        const ALL_EMOJIS = [
+            // Dzīvnieki
+            { char: "🦁", name: "Lauva", cat: "Dzīvnieki" },
+            { char: "🐸", name: "Varde", cat: "Dzīvnieki" },
+            { char: "🦋", name: "Tauriņš", cat: "Dzīvnieki" },
+            { char: "🐢", name: "Bruņurupucis", cat: "Dzīvnieki" },
+            { char: "🦉", name: "Pūce", cat: "Dzīvnieki" },
+            { char: "🐬", name: "Delfīns", cat: "Dzīvnieki" },
+            { char: "🐝", name: "Bite", cat: "Dzīvnieki" },
+            { char: "🦩", name: "Flamingo", cat: "Dzīvnieki" },
+            { char: "🐙", name: "Astoņkājis", cat: "Dzīvnieki" },
+            { char: "🦊", name: "Lapsa", cat: "Dzīvnieki" },
+            { char: "🐧", name: "Pingvīns", cat: "Dzīvnieki" },
+            { char: "🦄", name: "Vienradzis", cat: "Dzīvnieki" },
+
+            // Ēdiens un dzērieni
+            { char: "🍌", name: "Banāns", cat: "Ēdiens" },
+            { char: "🍉", name: "Arbūzs", cat: "Ēdiens" },
+            { char: "🍓", name: "Zemene", cat: "Ēdiens" },
+            { char: "🍍", name: "Ananāss", cat: "Ēdiens" },
+            { char: "🥑", name: "Avokado", cat: "Ēdiens" },
+            { char: "🍕", name: "Pica", cat: "Ēdiens" },
+            { char: "🍩", name: "Virtulis", cat: "Ēdiens" },
+            { char: "🍦", name: "Saldējums", cat: "Ēdiens" },
+            { char: "🍿", name: "Popkorns", cat: "Ēdiens" },
+            { char: "🧀", name: "Siers", cat: "Ēdiens" },
+            { char: "🥕", name: "Burkāns", cat: "Ēdiens" },
+            { char: "☕", name: "Kafija", cat: "Ēdiens" },
+
+            // Transports
+            { char: "🚀", name: "Raķete", cat: "Transports" },
+            { char: "🚁", name: "Helikopters", cat: "Transports" },
+            { char: "🚲", name: "Velosipēds", cat: "Transports" },
+            { char: "⛵", name: "Buru laiva", cat: "Transports" },
+            { char: "🚂", name: "Vilciens", cat: "Transports" },
+            { char: "🚜", name: "Traktors", cat: "Transports" },
+
+            // Daba
+            { char: "🌈", name: "Varavīksne", cat: "Daba" },
+            { char: "⚡", name: "Zibens", cat: "Daba" },
+            { char: "❄️", name: "Sniegpārsla", cat: "Daba" },
+            { char: "🌵", name: "Kaktuss", cat: "Daba" },
+            { char: "🍄", name: "Sēne", cat: "Daba" },
+            { char: "🌻", name: "Saulespuķe", cat: "Daba" },
+            { char: "🔥", name: "Uguns", cat: "Daba" },
+            { char: "🌙", name: "Mēness", cat: "Daba" },
+            { char: "🌋", name: "Vulkāns", cat: "Daba" },
+            { char: "🌴", name: "Palma", cat: "Daba" },
+
+            // Sports un māksla
+            { char: "⚽", name: "Futbols", cat: "Sports" },
+            { char: "🏀", name: "Basketbols", cat: "Sports" },
+            { char: "🎸", name: "Ģitāra", cat: "Mūzika" },
+            { char: "🎯", name: "Mērķis", cat: "Spēles" },
+            { char: "🎲", name: "Kauliņš", cat: "Spēles" },
+            { char: "🏆", name: "Kauss", cat: "Sports" },
+            { char: "🎨", name: "Palete", cat: "Māksla" },
+            { char: "🎭", name: "Teātris", cat: "Māksla" },
+
+            // Priekšmeti un simboli
+            { char: "👑", name: "Kronis", cat: "Priekšmeti" },
+            { char: "💎", name: "Dimants", cat: "Priekšmeti" },
+            { char: "🎈", name: "Balons", cat: "Svētki" },
+            { char: "🎁", name: "Dāvana", cat: "Svētki" },
+            { char: "🔑", name: "Atslēga", cat: "Priekšmeti" },
+            { char: "⏰", name: "Modinātājs", cat: "Priekšmeti" },
+            { char: "🧲", name: "Magnēts", cat: "Priekšmeti" },
+            { char: "📷", name: "Kamera", cat: "Tehnoloģijas" },
+            { char: "💡", name: "Spuldzīte", cat: "Priekšmeti" },
+            { char: "🧭", name: "Kompass", cat: "Ceļojumi" },
+            { char: "🕶️", name: "Brilles", cat: "Stils" },
+            { char: "☂️", name: "Lietussargs", cat: "Priekšmeti" }
+        ];
+
+        /* =========================================================
+           2. STĀVOKLIS & DOM ELEMENTI
+           ========================================================= */
+        let remaining = [];
+        let drawnOrder = [];
+        let drawnMap = new Map();
+        let isRolling = false;
+        let soundEnabled = true;
+        let audioCtx = null;
+        let toastTimer = null;
+
+        const boardGrid = document.getElementById('board-grid');
+        const orbOuter = document.getElementById('orb-outer');
+        const heroEmoji = document.getElementById('hero-emoji');
+        const heroName = document.getElementById('hero-name');
+        const heroMeta = document.getElementById('hero-meta');
+        const btnDraw = document.getElementById('btn-draw');
+        const btnDrawText = document.getElementById('btn-draw-text');
+        const progressPill = document.getElementById('progress-pill');
+        const progressFill = document.getElementById('progress-fill');
+        const historyList = document.getElementById('history-list');
+        const completeBanner = document.getElementById('complete-banner');
+        const toastEl = document.getElementById('toast');
+        const toastEmoji = document.getElementById('toast-emoji');
+        const toastText = document.getElementById('toast-text');
+
+        /* =========================================================
+           3. WEB AUDIO API (Studijas skaņas efekti)
+           ========================================================= */
+        function initAudio() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) audioCtx = new AC();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Maigs "woodblock" tikšķis ruletes laikā
+        function playTick(pitchRatio = 1) {
+            if (!soundEnabled || !audioCtx) return;
+            try {
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(640 * pitchRatio, now);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.04);
+                gain.gain.setValueAtTime(0.06, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.05);
+            } catch (e) {}
+        }
+
+        // Harmonisks akords, kad simbols tiek atklāts
+        function playRevealChime() {
+            if (!soundEnabled || !audioCtx) return;
+            try {
+                const now = audioCtx.currentTime;
+                const freqs = [523.25, 659.25, 783.99, 1046.50];
+                freqs.forEach((f, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    const t = now + idx * 0.045;
+                    osc.frequency.setValueAtTime(f, t);
+                    gain.gain.setValueAtTime(0.001, t);
+                    gain.gain.linearRampToValueAtTime(0.075, t + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.45);
+                });
+            } catch (e) {}
+        }
+
+        // Svinīga fanfara pie 60. simbola
+        function playFanfare() {
+            if (!soundEnabled || !audioCtx) return;
+            try {
+                const now = audioCtx.currentTime;
+                const seq = [
+                    { f: 523.25, t: 0.0, d: 0.2 },
+                    { f: 659.25, t: 0.14, d: 0.2 },
+                    { f: 783.99, t: 0.28, d: 0.25 },
+                    { f: 1046.50, t: 0.45, d: 0.7 }
+                ];
+                seq.forEach(n => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(n.f, now + n.t);
+                    gain.gain.setValueAtTime(0.001, now + n.t);
+                    gain.gain.linearRampToValueAtTime(0.11, now + n.t + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + n.t);
+                    osc.stop(now + n.t + n.d + 0.02);
+                });
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+            if (soundEnabled) {
+                initAudio();
+                playTick(1.2);
+            }
+        }
+
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        /* =========================================================
+           4. VIEGLS CANVAS KONFETI DZINĒJS
+           ========================================================= */
+        const confettiCanvas = document.getElementById('confetti-canvas');
+        const ctx = confettiCanvas.getContext('2d');
+        let particles = [];
+        let animId = null;
+
+        function resizeCanvas() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function fireBurst(isGrand = false) {
+            const originX = isGrand ? confettiCanvas.width * 0.5 : confettiCanvas.width * 0.2;
+            const originY = isGrand ? confettiCanvas.height * 0.3 : confettiCanvas.height * 0.48;
+            const count = isGrand ? 95 : 26;
+            const palette = ['#f5d061', '#d4af37', '#fff3c4', '#38bdf8', '#f8fafc'];
+
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = (isGrand ? 4 : 2.5) + Math.random() * (isGrand ? 7 : 4.5);
+                particles.push({
+                    x: originX,
+                    y: originY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - (isGrand ? 3 : 1.8),
+                    size: 3 + Math.random() * 4.5,
+                    color: palette[Math.floor(Math.random() * palette.length)],
+                    alpha: 1,
+                    decay: 0.015 + Math.random() * 0.018,
+                    rot: Math.random() * Math.PI,
+                    vRot: (Math.random() - 0.5) * 0.25
+                });
+            }
+
+            if (!animId) loopConfetti();
+        }
+
+        function loopConfetti() {
+            ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            particles = particles.filter(p => p.alpha > 0.02);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.14;
+                p.vx *= 0.985;
+                p.rot += p.vRot;
+                p.alpha -= p.decay;
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(loopConfetti);
+            } else {
+                animId = null;
+            }
+        }
+
+        /* =========================================================
+           5. SPĒLES LOĢIKA & RENDERĒŠANA
+           ========================================================= */
+        function initGame() {
+            remaining = [...ALL_EMOJIS];
+            drawnOrder = [];
+            drawnMap.clear();
+            isRolling = false;
+
+            heroEmoji.textContent = '🎲';
+            heroEmoji.classList.remove('pop', 'rolling');
+            orbOuter.classList.remove('spinning', 'revealed');
+            heroName.textContent = 'Gatavs izlozei';
+            heroMeta.textContent = '60 unikāli simboli';
+            completeBanner.classList.remove('show');
+
+            btnDraw.disabled = false;
+            btnDrawText.textContent = 'IZLOZĒT';
+
+            renderBoard();
+            renderHud();
+        }
+
+        function renderBoard() {
+            const latestChar = drawnOrder.length > 0 ? drawnOrder[drawnOrder.length - 1].char : null;
+
+            boardGrid.innerHTML = ALL_EMOJIS.map((item, idx) => {
+                const num = drawnMap.get(item.char);
+                const isCalled = num !== undefined;
+                const isLatest = item.char === latestChar;
+                const cls = isLatest ? 'called latest' : (isCalled ? 'called' : 'uncalled');
+                const badge = isCalled ? `<span class="tile-badge">${num}</span>` : '';
+
+                return `
+                    <div class="tile ${cls}" onclick="showTileInfo(${idx})" role="button" aria-label="${item.name}">
+                        ${badge}
+                        <span class="tile-emoji">${item.char}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderHud() {
+            const total = ALL_EMOJIS.length;
+            const count = drawnOrder.length;
+
+            progressPill.textContent = `${count} / ${total}`;
+            progressFill.style.width = `${(count / total) * 100}%`;
+
+            if (count === 0) {
+                historyList.innerHTML = `<span style="font-size:10px;color:#64748b;">Nav izlozēts</span>`;
+            } else {
+                const last5 = drawnOrder.slice(-5).reverse();
+                historyList.innerHTML = last5.map((item, i) => `
+                    <div class="history-pill ${i === 0 ? 'newest' : ''}" title="${item.name}">
+                        <span>${item.char}</span>
+                        <span class="h-num">#${drawnMap.get(item.char)}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function showTileInfo(idx) {
+            const item = ALL_EMOJIS[idx];
+            if (!item) return;
+            const num = drawnMap.get(item.char);
+            toastEmoji.textContent = item.char;
+            toastText.textContent = num !== undefined
+                ? `${item.name} — Izlozēts #${num}`
+                : `${item.name} — Vēl nav izlozēts`;
+
+            toastEl.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2100);
+        }
+
+        function startDraw() {
+            if (isRolling || remaining.length === 0) return;
+
+            initAudio();
+            isRolling = true;
+            btnDraw.disabled = true;
+            btnDrawText.textContent = 'IZLOZĒ...';
+
+            orbOuter.classList.remove('revealed');
+            orbOuter.classList.add('spinning');
+            heroEmoji.classList.remove('pop');
+            heroEmoji.classList.add('rolling');
+
+            const winnerIdx = Math.floor(Math.random() * remaining.length);
+            const winner = remaining[winnerIdx];
+
+            let step = 0;
+            const totalSteps = remaining.length === 1 ? 6 : 16;
+            let delay = 45;
+
+            function tickStep() {
+                const pool = remaining.length > 2 ? remaining : ALL_EMOJIS;
+                const preview = pool[Math.floor(Math.random() * pool.length)];
+                heroEmoji.textContent = preview.char;
+                heroName.textContent = preview.name;
+                heroMeta.textContent = preview.cat;
+
+                playTick(0.85 + (step / totalSteps) * 0.45);
+                step++;
+
+                if (step < totalSteps) {
+                    // Dabiska palēnināšanās beigās
+                    if (step > totalSteps - 6) delay += 38;
+                    setTimeout(tickStep, delay);
+                } else {
+                    finishDraw(winnerIdx, winner);
+                }
+            }
+
+            tickStep();
+        }
+
+        function finishDraw(winnerIdx, winner) {
+            remaining.splice(winnerIdx, 1);
+            drawnOrder.push(winner);
+            drawnMap.set(winner.char, drawnOrder.length);
+
+            orbOuter.classList.remove('spinning');
+            orbOuter.classList.add('revealed');
+            heroEmoji.classList.remove('rolling');
+
+            heroEmoji.textContent = winner.char;
+            void heroEmoji.offsetWidth;
+            heroEmoji.classList.add('pop');
+            heroEmoji.addEventListener('animationend', () => {
+                heroEmoji.classList.remove('pop');
+            }, { once: true });
+
+            heroName.textContent = winner.name;
+            heroMeta.textContent = `#${drawnOrder.length} • ${winner.cat}`;
+
+            renderBoard();
+            renderHud();
+
+            isRolling = false;
+
+            if (remaining.length === 0) {
+                btnDraw.disabled = true;
+                btnDrawText.textContent = 'VISI IZLOZĒTI';
+                completeBanner.classList.add('show');
+                playFanfare();
+                fireBurst(true);
+            } else {
+                btnDraw.disabled = false;
+                btnDrawText.textContent = 'IZLOZĒT';
+                playRevealChime();
+                fireBurst(false);
+            }
+        }
+
+        // Modālā loga vadība
+        function openResetModal() {
+            document.getElementById('reset-modal').classList.add('open');
+        }
+        function closeResetModal() {
+            document.getElementById('reset-modal').classList.remove('open');
+        }
+        function confirmReset() {
+            closeResetModal();
+            initGame();
+        }
+
+        // Atstarpes taustiņš (Space) izlozei
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !e.repeat) {
+                const modalOpen = document.getElementById('reset-modal').classList.contains('open');
+                if (!modalOpen && !isRolling && remaining.length > 0) {
+                    e.preventDefault();
+                    startDraw();
+                }
+            }
+        });
+
+        window.addEventListener('load', initGame);
+    </script>
+</body>
+</html>
