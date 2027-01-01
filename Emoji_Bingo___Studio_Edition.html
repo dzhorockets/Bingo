@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Emoji Bingo — Studio Edition</title>
+    <style>
+        /* =========================================================
+           1. THEME TOKENS & RESET
+           ========================================================= */
+        :root {
+            --bg-obsidian: #070a12;
+            --bg-panel: rgba(14, 19, 32, 0.78);
+            --bg-cell: rgba(255, 255, 255, 0.045);
+            --border-subtle: rgba(255, 255, 255, 0.09);
+            --gold: #f5c542;
+            --gold-bright: #ffe17d;
+            --gold-deep: #b8860b;
+            --gold-glow: rgba(245, 197, 66, 0.35);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --emoji-font: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+            --ui-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --radius-lg: 18px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            background-color: var(--bg-obsidian);
+            background-image:
+                radial-gradient(circle at 18% 20%, rgba(245, 197, 66, 0.09), transparent 42%),
+                radial-gradient(circle at 82% 80%, rgba(56, 189, 248, 0.07), transparent 45%),
+                linear-gradient(160deg, #070a12 0%, #0b1020 55%, #070a12 100%);
+            color: var(--text-main);
+            font-family: var(--ui-font);
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        /* Fullscreen confetti / emoji explosion layer */
+        #confettiCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 40;
+        }
+
+        /* =========================================================
+           2. MAIN APP LAYOUT (LANDSCAPE / DESKTOP DEFAULT)
+           ========================================================= */
+        .app {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: minmax(270px, 34%) 1fr;
+            gap: 12px;
+            padding: 12px;
+            overflow: hidden;
+        }
+
+        /* Left control stage */
+        .stage-panel {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        /* Header */
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .brand-mark {
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            background: linear-gradient(135deg, var(--gold-bright), var(--gold-deep));
+            color: #0b0f19;
+            display: grid;
+            place-items: center;
+            font-weight: 900;
+            font-size: 14px;
+            flex-shrink: 0;
+            box-shadow: 0 4px 14px rgba(245, 197, 66, 0.35);
+        }
+
+        .brand-text {
+            min-width: 0;
+        }
+
+        .brand-title {
+            font-size: 14px;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            line-height: 1.1;
+            color: var(--text-main);
+            white-space: nowrap;
+        }
+
+        .brand-sub {
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--gold);
+            white-space: nowrap;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .icon-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease;
+        }
+
+        .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(245, 197, 66, 0.45);
+        }
+
+        .icon-btn:active {
+            transform: scale(0.92);
+        }
+
+        .icon-btn.muted {
+            color: var(--text-muted);
+            opacity: 0.7;
+        }
+
+        .icon-btn svg {
+            width: 17px;
+            height: 17px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* =========================================================
+           3. HERO DRAW ORB (ZERO BLUR / ZERO SHADOW ON EMOJI)
+           ========================================================= */
+        .orb-section {
+            flex: 1 1 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .orb-wrap {
+            position: relative;
+            width: min(176px, 26vh);
+            height: min(176px, 26vh);
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+
+        /* Separate background glow layer behind the emoji */
+        .orb-glow {
+            position: absolute;
+            inset: -10px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(245, 197, 66, 0.28) 0%, rgba(245, 197, 66, 0.08) 45%, transparent 72%);
+            z-index: 0;
+            pointer-events: none;
+            transition: transform 0.25s ease, opacity 0.25s ease;
+        }
+
+        .orb-ring {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 2px solid rgba(245, 197, 66, 0.45);
+            background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.09), rgba(10, 14, 26, 0.94) 68%);
+            box-shadow: inset 0 0 28px rgba(245, 197, 66, 0.14), 0 12px 32px rgba(0, 0, 0, 0.55);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .orb-ring::before {
+            content: "";
+            position: absolute;
+            inset: -5px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            border-top-color: var(--gold);
+            border-right-color: rgba(245, 197, 66, 0.35);
+            opacity: 0.75;
+        }
+
+        .orb-wrap.spinning .orb-ring::before {
+            animation: spinRing 0.55s linear infinite;
+            opacity: 1;
+        }
+
+        .orb-wrap.charging .orb-glow {
+            transform: scale(1.18);
+            opacity: 1;
+        }
+
+        @keyframes spinRing {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Crisp emoji strictly above background layers, zero filter/drop-shadow */
+        .hero-emoji {
+            position: relative;
+            z-index: 2;
+            font-family: var(--emoji-font);
+            font-size: clamp(48px, 11vh, 88px);
+            line-height: 1;
+            text-align: center;
+            filter: none !important;
+            text-shadow: none !important;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .hero-emoji.pop {
+            animation: crispPop 0.28s ease-out forwards;
+        }
+
+        @keyframes crispPop {
+            0% { transform: scale(0.76); opacity: 0.6; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .hero-meta {
+            text-align: center;
+            min-height: 36px;
+        }
+
+        .hero-name {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            color: var(--text-main);
+            line-height: 1.2;
+        }
+
+        .hero-count {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--gold);
+            margin-top: 2px;
+        }
+
+        /* =========================================================
+           4. CHARGE-TO-SPIN BUTTON & CONTROLS
+           ========================================================= */
+        .controls-area {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            flex-shrink: 0;
+        }
+
+        .draw-btn {
+            position: relative;
+            width: 100%;
+            height: 48px;
+            border: none;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #f7d05c 0%, #d49b1a 100%);
+            color: #0b0f19;
+            font-family: var(--ui-font);
+            font-size: 15px;
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            cursor: pointer;
+            overflow: hidden;
+            box-shadow: 0 10px 24px rgba(212, 155, 26, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+            transition: transform 0.1s ease, filter 0.15s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .draw-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .draw-btn:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+
+        .draw-btn.charging {
+            animation: btnShake 0.12s linear infinite;
+        }
+
+        @keyframes btnShake {
+            0% { transform: translate(0, 0) scale(0.97); }
+            25% { transform: translate(-1.5px, 1px) scale(0.97); }
+            50% { transform: translate(1.5px, -1px) scale(0.97); }
+            75% { transform: translate(-1px, -1px) scale(0.97); }
+            100% { transform: translate(1px, 1px) scale(0.97); }
+        }
+
+        .charge-fill {
+            position: absolute;
+            inset: 0;
+            width: 0%;
+            background: linear-gradient(90deg, #f59e0b 0%, #ef4444 65%, #fde047 100%);
+            opacity: 0.92;
+            z-index: 0;
+            pointer-events: none;
+            transition: width 0.05s linear;
+        }
+
+        .draw-btn-label {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .hint-text {
+            text-align: center;
+            font-size: 10px;
+            color: var(--text-muted);
+            letter-spacing: 0.02em;
+        }
+
+        /* Last 5 drawn strip */
+        .recent-block {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .recent-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+        }
+
+        .recent-strip {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+        }
+
+        .recent-slot {
+            height: 38px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-subtle);
+            display: grid;
+            place-items: center;
+            font-family: var(--emoji-font);
+            font-size: 20px;
+            position: relative;
+        }
+
+        .recent-slot.filled {
+            background: rgba(245, 197, 66, 0.12);
+            border-color: rgba(245, 197, 66, 0.4);
+        }
+
+        /* Progress bar */
+        .progress-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--gold-deep), var(--gold), var(--gold-bright));
+            transition: width 0.35s ease;
+        }
+
+        .progress-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        /* =========================================================
+           5. RIGHT PANEL: 60 EMOJI GRID (10x6 LANDSCAPE)
+           ========================================================= */
+        .board-panel {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 10px;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            min-height: 0;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .emoji-grid {
+            flex: 1 1 0;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            gap: 6px;
+        }
+
+        .emoji-cell {
+            position: relative;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-cell);
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+            padding: 0;
+            min-width: 0;
+            min-height: 0;
+            transition: transform 0.14s ease, border-color 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+        }
+
+        .emoji-cell:active {
+            transform: scale(0.92);
+        }
+
+        .cell-glyph {
+            font-family: var(--emoji-font);
+            font-size: clamp(18px, 3.6vh, 34px);
+            line-height: 1;
+            opacity: 0.55;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .emoji-cell.drawn {
+            background: linear-gradient(145deg, rgba(245, 197, 66, 0.24), rgba(184, 134, 11, 0.14));
+            border-color: var(--gold);
+            box-shadow: 0 0 14px rgba(245, 197, 66, 0.22), inset 0 1px 0 rgba(255, 230, 140, 0.35);
+        }
+
+        .emoji-cell.drawn .cell-glyph {
+            opacity: 1;
+            transform: scale(1.06);
+        }
+
+        .emoji-cell.latest {
+            border-color: var(--gold-bright);
+            box-shadow: 0 0 18px rgba(255, 225, 125, 0.5);
+        }
+
+        .order-badge {
+            position: absolute;
+            top: 3px;
+            right: 4px;
+            min-width: 16px;
+            height: 16px;
+            padding: 0 3px;
+            border-radius: 999px;
+            background: var(--gold);
+            color: #0b0f19;
+            font-size: 9px;
+            font-weight: 900;
+            display: grid;
+            place-items: center;
+            line-height: 1;
+        }
+
+        /* =========================================================
+           6. PORTRAIT MOBILE LAYOUT (6x10 GRID, ZERO OVERLAP)
+           ========================================================= */
+        @media (orientation: portrait) {
+            .app {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+                gap: 8px;
+                padding: 8px;
+            }
+
+            .stage-panel {
+                padding: 8px 10px;
+                gap: 8px;
+                border-radius: 14px;
+            }
+
+            .brand-mark {
+                width: 26px;
+                height: 26px;
+                font-size: 12px;
+            }
+
+            .brand-title {
+                font-size: 13px;
+            }
+
+            .brand-sub {
+                font-size: 9px;
+            }
+
+            .icon-btn {
+                width: 30px;
+                height: 30px;
+                border-radius: 8px;
+            }
+
+            .orb-section {
+                flex: 0 0 auto;
+                flex-direction: row;
+                justify-content: flex-start;
+                gap: 12px;
+            }
+
+            .orb-wrap {
+                width: 68px;
+                height: 68px;
+            }
+
+            .hero-emoji {
+                font-size: 38px;
+            }
+
+            .hero-meta {
+                text-align: left;
+                min-height: 0;
+                flex: 1;
+            }
+
+            .hero-name {
+                font-size: 15px;
+            }
+
+            .hero-count {
+                font-size: 11px;
+            }
+
+            .controls-area {
+                display: grid;
+                grid-template-columns: 130px 1fr;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .draw-btn {
+                height: 40px;
+                font-size: 13px;
+                border-radius: 11px;
+            }
+
+            .hint-text,
+            .recent-header,
+            .progress-meta {
+                display: none;
+            }
+
+            .recent-block {
+                gap: 0;
+            }
+
+            .recent-strip {
+                gap: 4px;
+            }
+
+            .recent-slot {
+                height: 40px;
+                font-size: 18px;
+                border-radius: 8px;
+            }
+
+            .progress-wrap {
+                grid-column: 1 / -1;
+            }
+
+            .board-panel {
+                padding: 6px;
+                border-radius: 14px;
+            }
+
+            .emoji-grid {
+                grid-template-columns: repeat(6, 1fr);
+                grid-template-rows: repeat(10, 1fr);
+                gap: 4px;
+            }
+
+            .emoji-cell {
+                border-radius: 8px;
+            }
+
+            .cell-glyph {
+                font-size: clamp(16px, 2.7dvh, 26px);
+            }
+
+            .order-badge {
+                top: 2px;
+                right: 2px;
+                min-width: 13px;
+                height: 13px;
+                font-size: 7.5px;
+            }
+        }
+
+        /* =========================================================
+           6B. COMPACT LANDSCAPE MOBILE LAYOUT (SHORT WIDE SCREENS)
+           ========================================================= */
+        @media (orientation: landscape) and (max-height: 560px) {
+            .app {
+                grid-template-columns: minmax(210px, 34%) 1fr;
+                gap: 8px;
+                padding: 8px;
+                width: 100vw;
+                height: 100dvh;
+                overflow: hidden;
+            }
+
+            .stage-panel {
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                align-items: stretch;
+                gap: 4px;
+                padding: 6px 8px;
+                min-height: 0;
+                min-width: 0;
+                overflow: hidden;
+            }
+
+            .app-header {
+                height: 36px;
+                padding: 0;
+                gap: 6px;
+                flex-shrink: 0;
+                flex-wrap: nowrap;
+            }
+
+            .brand-mark {
+                width: 26px;
+                height: 26px;
+                font-size: 12px;
+                border-radius: 7px;
+            }
+
+            .brand-title {
+                font-size: 12px;
+                line-height: 1.05;
+            }
+
+            .brand-sub {
+                font-size: 8.5px;
+                letter-spacing: 0.08em;
+            }
+
+            .header-actions {
+                gap: 4px;
+            }
+
+            .icon-btn {
+                width: 28px;
+                height: 28px;
+                border-radius: 7px;
+            }
+
+            .icon-btn svg {
+                width: 15px;
+                height: 15px;
+            }
+
+            .orb-section {
+                flex: 1 1 0;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 4px;
+                overflow: hidden;
+            }
+
+            .orb-wrap {
+                width: clamp(80px, 28dvh, 180px);
+                height: clamp(80px, 28dvh, 180px);
+                flex-shrink: 0;
+            }
+
+            .hero-emoji {
+                font-size: clamp(44px, 16dvh, 96px);
+            }
+
+            .hero-meta {
+                width: 100%;
+                min-height: 0;
+                padding: 0 4px;
+                text-align: center;
+                overflow: hidden;
+            }
+
+            .hero-name {
+                font-size: clamp(12px, 3.2dvh, 18px);
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                line-height: 1.15;
+            }
+
+            .hero-count {
+                font-size: 10px;
+                margin-top: 1px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .controls-area {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 5px;
+                flex-shrink: 0;
+                width: 100%;
+            }
+
+            .draw-btn {
+                width: 100%;
+                max-width: 240px;
+                height: auto;
+                padding: 6px 14px;
+                font-size: clamp(12px, 3.2dvh, 16px);
+                border-radius: 10px;
+                flex-shrink: 0;
+            }
+
+            .hint-text,
+            .recent-header,
+            .progress-meta {
+                display: none;
+            }
+
+            .recent-block {
+                width: 100%;
+                max-width: 240px;
+                gap: 0;
+                flex-shrink: 0;
+            }
+
+            .recent-strip {
+                height: 30px;
+                gap: 4px;
+            }
+
+            .recent-slot {
+                height: 30px;
+                font-size: 16px;
+                border-radius: 7px;
+            }
+
+            .progress-wrap {
+                width: 100%;
+                max-width: 240px;
+                flex-shrink: 0;
+            }
+
+            .progress-track {
+                height: 4px;
+            }
+
+            .board-panel {
+                padding: 6px;
+                min-height: 0;
+                min-width: 0;
+                overflow: hidden;
+            }
+
+            .emoji-grid {
+                grid-template-columns: repeat(10, 1fr);
+                grid-template-rows: repeat(6, 1fr);
+                gap: 3px;
+                min-height: 0;
+                min-width: 0;
+            }
+
+            .emoji-cell {
+                min-width: 0;
+                min-height: 0;
+                overflow: hidden;
+                border-radius: 8px;
+            }
+
+            .cell-glyph {
+                font-size: clamp(14px, 4.2dvh, 28px);
+            }
+
+            .order-badge {
+                top: 2px;
+                right: 2px;
+                min-width: 13px;
+                height: 13px;
+                font-size: 7.5px;
+            }
+        }
+
+        /* =========================================================
+           7. TOAST & CONFIRMATION MODAL
+           ========================================================= */
+        .toast {
+            position: fixed;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%) translateY(16px);
+            background: rgba(15, 23, 42, 0.94);
+            border: 1px solid rgba(245, 197, 66, 0.55);
+            color: var(--text-main);
+            padding: 8px 14px;
+            border-radius: 999px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            z-index: 60;
+            white-space: nowrap;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast-emoji {
+            font-family: var(--emoji-font);
+            font-size: 16px;
+            line-height: 1;
+        }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(4, 7, 14, 0.72);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: none;
+            place-items: center;
+            padding: 16px;
+            z-index: 70;
+        }
+
+        .modal-backdrop.open {
+            display: grid;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 340px;
+            background: #101626;
+            border: 1px solid rgba(245, 197, 66, 0.35);
+            border-radius: 18px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+
+        .modal-desc {
+            font-size: 13px;
+            color: var(--text-muted);
+            line-height: 1.45;
+            margin-bottom: 18px;
+        }
+
+        .modal-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .modal-btn {
+            height: 40px;
+            border-radius: 10px;
+            border: 1px solid var(--border-subtle);
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-main);
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .modal-btn.confirm {
+            border: none;
+            background: linear-gradient(135deg, #f7d05c, #d49b1a);
+            color: #0b0f19;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="confettiCanvas"></canvas>
+
+    <main class="app">
+        <!-- LEFT / TOP STAGE -->
+        <section class="stage-panel">
+            <header class="app-header">
+                <div class="brand">
+                    <div class="brand-mark">EB</div>
+                    <div class="brand-text">
+                        <div class="brand-title">EMOJI BINGO</div>
+                        <div class="brand-sub">Studio Edition</div>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <button id="soundBtn" class="icon-btn" type="button" title="Skaņa" aria-label="Skaņa">
+                        <svg id="soundIconOn" viewBox="0 0 24 24">
+                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                        </svg>
+                        <svg id="soundIconOff" viewBox="0 0 24 24" style="display:none;">
+                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                            <line x1="23" y1="9" x2="17" y2="15"></line>
+                            <line x1="17" y1="9" x2="23" y2="15"></line>
+                        </svg>
+                    </button>
+                    <button id="fullscreenBtn" class="icon-btn" type="button" title="Pilnekrāns" aria-label="Pilnekrāns">
+                        <svg id="fsEnterIcon" viewBox="0 0 24 24">
+                            <path d="M8 3H5a2 2 0 0 0-2 2v3"></path>
+                            <path d="M21 8V5a2 2 0 0 0-2-2h-3"></path>
+                            <path d="M3 16v3a2 2 0 0 0 2 2h3"></path>
+                            <path d="M16 21h3a2 2 0 0 0 2-2v-3"></path>
+                        </svg>
+                        <svg id="fsExitIcon" viewBox="0 0 24 24" style="display:none;">
+                            <path d="M8 3v3a2 2 0 0 1-2 2H3"></path>
+                            <path d="M21 8h-3a2 2 0 0 1-2-2V3"></path>
+                            <path d="M3 16h3a2 2 0 0 1 2 2v3"></path>
+                            <path d="M16 21v-3a2 2 0 0 1 2-2h3"></path>
+                        </svg>
+                    </button>
+                    <button id="resetBtn" class="icon-btn" type="button" title="Jauna spēle" aria-label="Jauna spēle">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                            <path d="M3 3v5h5"></path>
+                        </svg>
+                    </button>
+                </div>
+            </header>
+
+            <div class="orb-section">
+                <div id="orbWrap" class="orb-wrap">
+                    <div class="orb-glow"></div>
+                    <div class="orb-ring"></div>
+                    <div id="heroEmoji" class="hero-emoji">🎰</div>
+                </div>
+                <div class="hero-meta">
+                    <div id="heroName" class="hero-name">Gatavs izlozei!</div>
+                    <div id="heroCount" class="hero-count">Atlikuši 60 no 60</div>
+                </div>
+            </div>
+
+            <div class="controls-area">
+                <button id="drawBtn" class="draw-btn" type="button" aria-label="Izlozēt emoji">
+                    <span id="chargeFill" class="charge-fill"></span>
+                    <span id="drawBtnLabel" class="draw-btn-label">IZLOZĒT</span>
+                </button>
+                <div class="hint-text">Turi nospiestu (vai Space), lai uzlādētu TURBO griezienu!</div>
+
+                <div class="recent-block">
+                    <div class="recent-header">
+                        <span>Pēdējie 5</span>
+                        <span id="drawnBadgeText">0 / 60</span>
+                    </div>
+                    <div id="recentStrip" class="recent-strip">
+                        <div class="recent-slot"></div>
+                        <div class="recent-slot"></div>
+                        <div class="recent-slot"></div>
+                        <div class="recent-slot"></div>
+                        <div class="recent-slot"></div>
+                    </div>
+                </div>
+
+                <div class="progress-wrap">
+                    <div class="progress-track">
+                        <div id="progressFill" class="progress-fill"></div>
+                    </div>
+                    <div class="progress-meta">
+                        <span id="progressLeft">Izlozēti: 0</span>
+                        <span id="progressRight">Atlikuši: 60</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- RIGHT / BOTTOM 60 EMOJI GRID -->
+        <section class="board-panel" aria-label="60 emoji tabula">
+            <div id="emojiGrid" class="emoji-grid"></div>
+        </section>
+    </main>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="toast" role="status" aria-live="polite">
+        <span id="toastEmoji" class="toast-emoji">✨</span>
+        <span id="toastText"></span>
+    </div>
+
+    <!-- RESET CONFIRMATION MODAL -->
+    <div id="resetModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+        <div class="modal-card">
+            <h2 id="resetModalTitle" class="modal-title">Sākt jaunu spēli?</h2>
+            <p class="modal-desc">Visi līdzšinējie izlozētie emoji tiks notīrīti, un spēle sāksies no jauna ar 60 simboliem.</p>
+            <div class="modal-actions">
+                <button id="cancelResetBtn" class="modal-btn" type="button">Atcelt</button>
+                <button id="confirmResetBtn" class="modal-btn confirm" type="button">Sākt jaunu</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. EXACT ORIGINAL 60 EMOJIS (MATCHING 5x5 PDF CARDS)
+           ========================================================= */
+        const ALL_EMOJIS = [
+            { id: 1, char: "🐶", name: "Suns" },
+            { id: 2, char: "🐱", name: "Kaķis" },
+            { id: 3, char: "🐸", name: "Varde" },
+            { id: 4, char: "🦁", name: "Lauva" },
+            { id: 5, char: "🐧", name: "Pingvīns" },
+            { id: 6, char: "🦋", name: "Tauriņš" },
+            { id: 7, char: "🐢", name: "Bruņurupucis" },
+            { id: 8, char: "🐙", name: "Astoņkājis" },
+            { id: 9, char: "🦄", name: "Vienradzis" },
+            { id: 10, char: "🦉", name: "Pūce" },
+            { id: 11, char: "🍎", name: "Ābols" },
+            { id: 12, char: "🍌", name: "Banāns" },
+            { id: 13, char: "🍉", name: "Arbūzs" },
+            { id: 14, char: "🍕", name: "Pica" },
+            { id: 15, char: "🍔", name: "Burgers" },
+            { id: 16, char: "🍦", name: "Saldējums" },
+            { id: 17, char: "🍩", name: "Virtulis" },
+            { id: 18, char: "🍓", name: "Zemene" },
+            { id: 19, char: "🥑", name: "Avokado" },
+            { id: 20, char: "🍿", name: "Popkorns" },
+            { id: 21, char: "🚗", name: "Mašīna" },
+            { id: 22, char: "✈️", name: "Lidmašīna" },
+            { id: 23, char: "🚂", name: "Vilciens" },
+            { id: 24, char: "🚢", name: "Kuģis" },
+            { id: 25, char: "🚀", name: "Raķete" },
+            { id: 26, char: "🚲", name: "Velosipēds" },
+            { id: 27, char: "🚁", name: "Helikopters" },
+            { id: 28, char: "🚕", name: "Taksometrs" },
+            { id: 29, char: "🚒", name: "Ugunsdzēsēju auto" },
+            { id: 30, char: "🛴", name: "Skūteris" },
+            { id: 31, char: "⚽", name: "Futbolbumba" },
+            { id: 32, char: "🏀", name: "Basketbols" },
+            { id: 33, char: "🎸", name: "Ģitāra" },
+            { id: 34, char: "🎹", name: "Klavieres" },
+            { id: 35, char: "🎨", name: "Palete" },
+            { id: 36, char: "🎮", name: "Pults" },
+            { id: 37, char: "🎧", name: "Austiņas" },
+            { id: 38, char: "🎤", name: "Mikrofons" },
+            { id: 39, char: "🎬", name: "Klapperis" },
+            { id: 40, char: "🏆", name: "Kauss" },
+            { id: 41, char: "☀️", name: "Saule" },
+            { id: 42, char: "🌙", name: "Mēness" },
+            { id: 43, char: "🌈", name: "Varavīksne" },
+            { id: 44, char: "⚡", name: "Zibens" },
+            { id: 45, char: "❄️", name: "Sniegpārsla" },
+            { id: 46, char: "🔥", name: "Uguns" },
+            { id: 47, char: "🌵", name: "Kaktuss" },
+            { id: 48, char: "🌻", name: "Saulespuķe" },
+            { id: 49, char: "🍀", name: "Āboliņš" },
+            { id: 50, char: "🌊", name: "Vilnis" },
+            { id: 51, char: "💎", name: "Dimants" },
+            { id: 52, char: "👑", name: "Kronis" },
+            { id: 53, char: "🎈", name: "Balons" },
+            { id: 54, char: "🎁", name: "Dāvana" },
+            { id: 55, char: "⏰", name: "Modinātājs" },
+            { id: 56, char: "💡", name: "Spuldzīte" },
+            { id: 57, char: "🔑", name: "Atslēga" },
+            { id: 58, char: "📸", name: "Kamera" },
+            { id: 59, char: "🧭", name: "Kompass" },
+            { id: 60, char: "🧩", name: "Puzle" }
+        ];
+
+        /* =========================================================
+           2. STATE & DOM REFERENCES
+           ========================================================= */
+        const state = {
+            drawn: [],          // array of emoji objects in draw order
+            drawnMap: {},       // id -> order (1-based)
+            isSpinning: false,
+            isCharging: false,
+            chargeStart: 0,
+            chargeLevel: 0,     // 0..1
+            chargeTimer: null,
+            soundEnabled: true,
+            audioCtx: null,
+            chargeOsc: null,
+            chargeOsc2: null,
+            chargeFilter: null,
+            chargeGain: null,
+            toastTimer: null,
+            particles: [],
+            animFrame: null
+        };
+
+        const emojiGrid = document.getElementById("emojiGrid");
+        const orbWrap = document.getElementById("orbWrap");
+        const heroEmoji = document.getElementById("heroEmoji");
+        const heroName = document.getElementById("heroName");
+        const heroCount = document.getElementById("heroCount");
+        const drawBtn = document.getElementById("drawBtn");
+        const drawBtnLabel = document.getElementById("drawBtnLabel");
+        const chargeFill = document.getElementById("chargeFill");
+        const recentStrip = document.getElementById("recentStrip");
+        const drawnBadgeText = document.getElementById("drawnBadgeText");
+        const progressFill = document.getElementById("progressFill");
+        const progressLeft = document.getElementById("progressLeft");
+        const progressRight = document.getElementById("progressRight");
+        const soundBtn = document.getElementById("soundBtn");
+        const soundIconOn = document.getElementById("soundIconOn");
+        const soundIconOff = document.getElementById("soundIconOff");
+        const fullscreenBtn = document.getElementById("fullscreenBtn");
+        const fsEnterIcon = document.getElementById("fsEnterIcon");
+        const fsExitIcon = document.getElementById("fsExitIcon");
+        const resetBtn = document.getElementById("resetBtn");
+        const resetModal = document.getElementById("resetModal");
+        const cancelResetBtn = document.getElementById("cancelResetBtn");
+        const confirmResetBtn = document.getElementById("confirmResetBtn");
+        const toastEl = document.getElementById("toast");
+        const toastEmoji = document.getElementById("toastEmoji");
+        const toastText = document.getElementById("toastText");
+        const confettiCanvas = document.getElementById("confettiCanvas");
+        const ctx = confettiCanvas ? confettiCanvas.getContext("2d") : null;
+
+        /* =========================================================
+           3. SAFE WEB AUDIO API HELPERS
+           ========================================================= */
+        function ensureAudio() {
+            if (!state.soundEnabled) return null;
+            try {
+                if (!state.audioCtx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) state.audioCtx = new AudioCtx();
+                }
+                if (state.audioCtx && state.audioCtx.state === "suspended") {
+                    state.audioCtx.resume().catch(function () {});
+                }
+                return state.audioCtx;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function playTick(pitch) {
+            const ac = ensureAudio();
+            if (!ac) return;
+            try {
+                const osc = ac.createOscillator();
+                const gain = ac.createGain();
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(pitch || 520, ac.currentTime);
+                gain.gain.setValueAtTime(0.06, ac.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.045);
+                osc.connect(gain);
+                gain.connect(ac.destination);
+                osc.start();
+                osc.stop(ac.currentTime + 0.05);
+            } catch (e) {}
+        }
+
+        function playWinChime(isTurbo) {
+            const ac = ensureAudio();
+            if (!ac) return;
+            try {
+                const notes = isTurbo ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 659.25, 783.99];
+                notes.forEach(function (freq, idx) {
+                    const osc = ac.createOscillator();
+                    const gain = ac.createGain();
+                    const t = ac.currentTime + idx * 0.065;
+                    osc.type = "sine";
+                    osc.frequency.setValueAtTime(freq, t);
+                    gain.gain.setValueAtTime(0.001, t);
+                    gain.gain.linearRampToValueAtTime(0.11, t + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+                    osc.connect(gain);
+                    gain.connect(ac.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.38);
+                });
+            } catch (e) {}
+        }
+
+        function startChargeTone() {
+            const ac = ensureAudio();
+            if (!ac) return;
+            try {
+                stopChargeTone();
+                const now = ac.currentTime;
+
+                // Warm low-frequency sine + gentle triangle harmonic layer
+                const osc1 = ac.createOscillator();
+                const osc2 = ac.createOscillator();
+                osc1.type = "sine";
+                osc2.type = "triangle";
+                osc1.frequency.setValueAtTime(110, now); // A2 warm bass root
+                osc2.frequency.setValueAtTime(165, now); // E3 soft fifth interval
+
+                // Gentle low-pass filter to remove any harsh upper frequencies
+                const filter = ac.createBiquadFilter();
+                filter.type = "lowpass";
+                filter.frequency.setValueAtTime(220, now);
+                filter.Q.setValueAtTime(1.5, now);
+
+                // Smooth gain envelope (pleasant synth-pad swell)
+                const gain = ac.createGain();
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.exponentialRampToValueAtTime(0.055, now + 0.14);
+
+                osc1.connect(filter);
+                osc2.connect(filter);
+                filter.connect(gain);
+                gain.connect(ac.destination);
+
+                osc1.start(now);
+                osc2.start(now);
+
+                state.chargeOsc = osc1;
+                state.chargeOsc2 = osc2;
+                state.chargeFilter = filter;
+                state.chargeGain = gain;
+            } catch (e) {}
+        }
+
+        function updateChargeTone(level) {
+            if (!state.chargeOsc || !state.audioCtx) return;
+            try {
+                const now = state.audioCtx.currentTime;
+                // Soft upward pitch & filter cutoff sweep as charge builds 0 -> 1
+                state.chargeOsc.frequency.setTargetAtTime(110 + level * 110, now, 0.05);   // 110 Hz -> 220 Hz
+                if (state.chargeOsc2) {
+                    state.chargeOsc2.frequency.setTargetAtTime(165 + level * 165, now, 0.05); // 165 Hz -> 330 Hz
+                }
+                if (state.chargeFilter) {
+                    state.chargeFilter.frequency.setTargetAtTime(220 + level * 680, now, 0.06); // 220 Hz -> 900 Hz
+                }
+                if (state.chargeGain) {
+                    state.chargeGain.gain.setTargetAtTime(0.055 + level * 0.025, now, 0.08);
+                }
+            } catch (e) {}
+        }
+
+        function stopChargeTone() {
+            try {
+                const ac = state.audioCtx;
+                const osc1 = state.chargeOsc;
+                const osc2 = state.chargeOsc2;
+                const filter = state.chargeFilter;
+                const gain = state.chargeGain;
+
+                if (ac && gain) {
+                    const now = ac.currentTime;
+                    gain.gain.cancelScheduledValues(now);
+                    gain.gain.setTargetAtTime(0.0001, now, 0.03);
+                    setTimeout(function () {
+                        try {
+                            if (osc1) { osc1.stop(); osc1.disconnect(); }
+                            if (osc2) { osc2.stop(); osc2.disconnect(); }
+                            if (filter) filter.disconnect();
+                            gain.disconnect();
+                        } catch (e) {}
+                    }, 120);
+                } else {
+                    if (osc1) { osc1.stop(); osc1.disconnect(); }
+                    if (osc2) { osc2.stop(); osc2.disconnect(); }
+                    if (filter) filter.disconnect();
+                    if (gain) gain.disconnect();
+                }
+            } catch (e) {}
+            state.chargeOsc = null;
+            state.chargeOsc2 = null;
+            state.chargeFilter = null;
+            state.chargeGain = null;
+        }
+
+        /* =========================================================
+           4. CONFETTI & EMOJI EXPLOSION CANVAS
+           ========================================================= */
+        function resizeCanvas() {
+            try {
+                if (!confettiCanvas) return;
+                confettiCanvas.width = window.innerWidth;
+                confettiCanvas.height = window.innerHeight;
+            } catch (e) {}
+        }
+
+        function spawnExplosion(drawnChar, isTurbo) {
+            if (!ctx || !confettiCanvas) return;
+            try {
+                resizeCanvas();
+                const rect = orbWrap.getBoundingClientRect();
+                const originX = rect.left + rect.width / 2;
+                const originY = rect.top + rect.height / 2;
+                const count = isTurbo ? 78 : 42;
+                const emojis = ["✨", "🎉", "⭐", "💫", "🔥", drawnChar];
+                const colors = ["#f5c542", "#ffe17d", "#f59e0b", "#38bdf8", "#fb7185", "#ffffff"];
+
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = (isTurbo ? 5 : 3.5) + Math.random() * (isTurbo ? 11 : 7);
+                    const isEmoji = i < (isTurbo ? 22 : 11);
+                    state.particles.push({
+                        x: originX,
+                        y: originY,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - (isTurbo ? 3.5 : 2),
+                        gravity: isEmoji ? 0.22 : 0.28,
+                        life: 1,
+                        decay: 0.012 + Math.random() * 0.012,
+                        size: isEmoji ? 16 + Math.random() * 12 : 5 + Math.random() * 5,
+                        color: colors[i % colors.length],
+                        emoji: isEmoji ? emojis[i % emojis.length] : null,
+                        rot: Math.random() * Math.PI * 2,
+                        vRot: (Math.random() - 0.5) * 0.25
+                    });
+                }
+
+                if (!state.animFrame) {
+                    animateParticles();
+                }
+            } catch (e) {}
+        }
+
+        function animateParticles() {
+            if (!ctx || !confettiCanvas) return;
+            try {
+                ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                for (let i = state.particles.length - 1; i >= 0; i--) {
+                    const p = state.particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += p.gravity;
+                    p.rot += p.vRot;
+                    p.life -= p.decay;
+
+                    if (p.life <= 0) {
+                        state.particles.splice(i, 1);
+                        continue;
+                    }
+
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, p.life);
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rot);
+                    if (p.emoji) {
+                        ctx.font = p.size + "px " + "\"Apple Color Emoji\", \"Segoe UI Emoji\", \"Noto Color Emoji\", sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        ctx.fillText(p.emoji, 0, 0);
+                    } else {
+                        ctx.fillStyle = p.color;
+                        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+                    }
+                    ctx.restore();
+                }
+
+                if (state.particles.length > 0) {
+                    state.animFrame = requestAnimationFrame(animateParticles);
+                } else {
+                    state.animFrame = null;
+                    ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+                }
+            } catch (e) {
+                state.animFrame = null;
+            }
+        }
+
+        /* =========================================================
+           5. UI RENDERING & TOAST
+           ========================================================= */
+        function showToast(emoji, text) {
+            try {
+                toastEmoji.textContent = emoji;
+                toastText.textContent = text;
+                toastEl.classList.add("show");
+                clearTimeout(state.toastTimer);
+                state.toastTimer = setTimeout(function () {
+                    toastEl.classList.remove("show");
+                }, 2400);
+            } catch (e) {}
+        }
+
+        function renderBoard() {
+            const latestId = state.drawn.length ? state.drawn[state.drawn.length - 1].id : null;
+            const frag = document.createDocumentFragment();
+
+            ALL_EMOJIS.forEach(function (item) {
+                const order = state.drawnMap[item.id];
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "emoji-cell" + (order ? " drawn" : "") + (item.id === latestId ? " latest" : "");
+                btn.setAttribute("aria-label", item.name);
+
+                const glyph = document.createElement("span");
+                glyph.className = "cell-glyph";
+                glyph.textContent = item.char;
+                btn.appendChild(glyph);
+
+                if (order) {
+                    const badge = document.createElement("span");
+                    badge.className = "order-badge";
+                    badge.textContent = String(order);
+                    btn.appendChild(badge);
+                }
+
+                btn.addEventListener("click", function () {
+                    const status = order ? ("izlozēts #" + order) : "vēl nav izlozēts";
+                    showToast(item.char, item.name + " — " + status);
+                });
+
+                frag.appendChild(btn);
+            });
+
+            emojiGrid.innerHTML = "";
+            emojiGrid.appendChild(frag);
+        }
+
+        function renderHud() {
+            const total = ALL_EMOJIS.length;
+            const drawnCount = state.drawn.length;
+            const remaining = total - drawnCount;
+            const pct = Math.round((drawnCount / total) * 100);
+
+            heroCount.textContent = remaining > 0
+                ? ("Atlikuši " + remaining + " no " + total)
+                : "Visi 60 emoji ir izlozēti!";
+
+            drawnBadgeText.textContent = drawnCount + " / " + total;
+            progressFill.style.width = pct + "%";
+            progressLeft.textContent = "Izlozēti: " + drawnCount;
+            progressRight.textContent = "Atlikuši: " + remaining;
+
+            // Update last 5 drawn strip
+            const lastFive = state.drawn.slice(-5).reverse();
+            const slots = recentStrip.querySelectorAll(".recent-slot");
+            slots.forEach(function (slot, i) {
+                if (lastFive[i]) {
+                    slot.textContent = lastFive[i].char;
+                    slot.classList.add("filled");
+                    slot.title = lastFive[i].name;
+                } else {
+                    slot.textContent = "";
+                    slot.classList.remove("filled");
+                    slot.title = "";
+                }
+            });
+
+            drawBtn.disabled = remaining === 0 || state.isSpinning;
+            if (remaining === 0 && !state.isSpinning) {
+                drawBtnLabel.textContent = "PABEIGTS";
+            } else if (!state.isCharging && !state.isSpinning) {
+                drawBtnLabel.textContent = "IZLOZĒT";
+            }
+        }
+
+        /* =========================================================
+           6. CHARGE-TO-SPIN & LOTTERY DRAW LOGIC
+           ========================================================= */
+        function getRemaining() {
+            return ALL_EMOJIS.filter(function (item) {
+                return !state.drawnMap[item.id];
+            });
+        }
+
+        function beginCharge() {
+            if (state.isSpinning || state.isCharging) return;
+            if (getRemaining().length === 0) return;
+
+            state.isCharging = true;
+            state.chargeStart = performance.now();
+            state.chargeLevel = 0;
+
+            drawBtn.classList.add("charging");
+            orbWrap.classList.add("charging");
+            startChargeTone();
+
+            state.chargeTimer = setInterval(function () {
+                const elapsed = performance.now() - state.chargeStart;
+                const level = Math.min(1, elapsed / 2200);
+                state.chargeLevel = level;
+                chargeFill.style.width = Math.round(level * 100) + "%";
+                updateChargeTone(level);
+
+                if (level >= 0.85) {
+                    drawBtnLabel.textContent = "TURBO! 🔥";
+                } else if (level >= 0.4) {
+                    drawBtnLabel.textContent = "STIPRI! ⚡";
+                } else {
+                    drawBtnLabel.textContent = "LĀDĒJAS...";
+                }
+            }, 35);
+        }
+
+        function releaseCharge() {
+            if (!state.isCharging) return;
+            state.isCharging = false;
+            clearInterval(state.chargeTimer);
+            state.chargeTimer = null;
+            stopChargeTone();
+
+            const power = state.chargeLevel;
+            drawBtn.classList.remove("charging");
+            orbWrap.classList.remove("charging");
+            chargeFill.style.width = "0%";
+            state.chargeLevel = 0;
+
+            startDraw(power);
+        }
+
+        function startDraw(power) {
+            const remaining = getRemaining();
+            if (remaining.length === 0 || state.isSpinning) return;
+
+            state.isSpinning = true;
+            const isTurbo = power >= 0.85;
+            const target = remaining[Math.floor(Math.random() * remaining.length)];
+
+            drawBtn.disabled = true;
+            drawBtnLabel.textContent = isTurbo ? "TURBO! 🔥" : "GRIEŽAS...";
+            orbWrap.classList.add("spinning");
+            heroName.textContent = isTurbo ? "TURBO izloze..." : "Izlozē...";
+            heroEmoji.classList.remove("pop");
+
+            // Total steps & timing scaled by charge power
+            const totalSteps = Math.round(14 + power * 24);
+            let step = 0;
+
+            function runStep() {
+                step++;
+                if (step < totalSteps) {
+                    const preview = remaining[Math.floor(Math.random() * remaining.length)];
+                    heroEmoji.textContent = preview.char;
+                    playTick(380 + (step / totalSteps) * 260);
+
+                    const progress = step / totalSteps;
+                    const delay = isTurbo
+                        ? 32 + Math.pow(progress, 2.2) * 140
+                        : 48 + Math.pow(progress, 2) * 165;
+                    setTimeout(runStep, delay);
+                } else {
+                    finishDraw(target, isTurbo);
+                }
+            }
+
+            runStep();
+        }
+
+        function finishDraw(target, isTurbo) {
+            state.drawn.push(target);
+            state.drawnMap[target.id] = state.drawn.length;
+            state.isSpinning = false;
+
+            orbWrap.classList.remove("spinning");
+            heroEmoji.textContent = target.char;
+            void heroEmoji.offsetWidth; // trigger clean pop reset
+            heroEmoji.classList.add("pop");
+            heroName.textContent = target.name + " (#" + state.drawn.length + ")";
+
+            playWinChime(isTurbo);
+            spawnExplosion(target.char, isTurbo);
+            renderBoard();
+            renderHud();
+            showToast(target.char, (isTurbo ? "TURBO! " : "") + target.name + " — #" + state.drawn.length);
+
+            setTimeout(function () {
+                heroEmoji.classList.remove("pop");
+            }, 320);
+        }
+
+        /* =========================================================
+           7. CONTROLS: FULLSCREEN, SOUND, RESET
+           ========================================================= */
+        function updateFullscreenIcons() {
+            const isFs = Boolean(
+                document.fullscreenElement ||
+                document.webkitFullscreenElement ||
+                document.msFullscreenElement
+            );
+            fsEnterIcon.style.display = isFs ? "none" : "block";
+            fsExitIcon.style.display = isFs ? "block" : "none";
+        }
+
+        function toggleFullscreen() {
+            try {
+                const docEl = document.documentElement;
+                const isFs = Boolean(
+                    document.fullscreenElement ||
+                    document.webkitFullscreenElement ||
+                    document.msFullscreenElement
+                );
+
+                if (!isFs) {
+                    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.msRequestFullscreen;
+                    if (req) {
+                        const res = req.call(docEl);
+                        if (res && typeof res.catch === "function") {
+                            res.catch(function () {
+                                showToast("ℹ️", "Pilnekrāns šajā pārlūkā nav pieejams");
+                            });
+                        }
+                    } else {
+                        showToast("ℹ️", "Pilnekrāns šajā pārlūkā nav atbalstīts");
+                    }
+                } else {
+                    const exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+                    if (exit) {
+                        const res = exit.call(document);
+                        if (res && typeof res.catch === "function") res.catch(function () {});
+                    }
+                }
+            } catch (e) {
+                showToast("ℹ️", "Pilnekrāns šajā pārlūkā nav pieejams");
+            }
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            soundIconOn.style.display = state.soundEnabled ? "block" : "none";
+            soundIconOff.style.display = state.soundEnabled ? "none" : "block";
+            soundBtn.classList.toggle("muted", !state.soundEnabled);
+            showToast(state.soundEnabled ? "🔊" : "🔇", state.soundEnabled ? "Skaņa ieslēgta" : "Skaņa izslēgta");
+        }
+
+        function resetGame() {
+            state.drawn = [];
+            state.drawnMap = {};
+            state.isSpinning = false;
+            state.isCharging = false;
+            clearInterval(state.chargeTimer);
+            stopChargeTone();
+            chargeFill.style.width = "0%";
+            drawBtn.classList.remove("charging");
+            orbWrap.classList.remove("charging", "spinning");
+            heroEmoji.textContent = "🎰";
+            heroName.textContent = "Gatavs izlozei!";
+            resetModal.classList.remove("open");
+            renderBoard();
+            renderHud();
+            showToast("🔄", "Jauna spēle sākta!");
+        }
+
+        /* =========================================================
+           8. INITIALIZATION
+           ========================================================= */
+        function bindEvents() {
+            // Pointer events for mouse & touch Charge-to-Spin
+            drawBtn.addEventListener("pointerdown", function (e) {
+                if (e.button && e.button !== 0) return;
+                e.preventDefault();
+                beginCharge();
+            });
+            window.addEventListener("pointerup", releaseCharge);
+            window.addEventListener("pointercancel", releaseCharge);
+
+            // Keyboard Spacebar Charge-to-Spin
+            window.addEventListener("keydown", function (e) {
+                if (e.code === "Space" && !e.repeat && !resetModal.classList.contains("open")) {
+                    e.preventDefault();
+                    beginCharge();
+                }
+            });
+            window.addEventListener("keyup", function (e) {
+                if (e.code === "Space") {
+                    e.preventDefault();
+                    releaseCharge();
+                }
+            });
+
+            soundBtn.addEventListener("click", toggleSound);
+            fullscreenBtn.addEventListener("click", toggleFullscreen);
+
+            document.addEventListener("fullscreenchange", updateFullscreenIcons);
+            document.addEventListener("webkitfullscreenchange", updateFullscreenIcons);
+            document.addEventListener("MSFullscreenChange", updateFullscreenIcons);
+
+            resetBtn.addEventListener("click", function () {
+                resetModal.classList.add("open");
+            });
+            cancelResetBtn.addEventListener("click", function () {
+                resetModal.classList.remove("open");
+            });
+            confirmResetBtn.addEventListener("click", resetGame);
+            resetModal.addEventListener("click", function (e) {
+                if (e.target === resetModal) resetModal.classList.remove("open");
+            });
+
+            window.addEventListener("resize", resizeCanvas);
+        }
+
+        function initGame() {
+            renderBoard();
+            renderHud();
+            resizeCanvas();
+            updateFullscreenIcons();
+            bindEvents();
+        }
+
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", function () {
+                try { initGame(); } catch (e) { console.error(e); }
+            });
+        } else {
+            try { initGame(); } catch (e) { console.error(e); }
+        }
+    </script>
+</body>
+</html>
